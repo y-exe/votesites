@@ -26,6 +26,13 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        source: "/:path*.(png|jpg|jpeg|webp|avif|gif|svg|ico)",
+        headers: [
+          // 静的画像は1年キャッシュ。差し替えるときはファイル名/バージョンを変えること
+          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+        ],
+      },
+      {
         source: "/:path*",
         headers: [
           { key: "Content-Security-Policy", value: contentSecurityPolicy },

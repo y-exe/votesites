@@ -21,6 +21,15 @@
     "build:bun": "bun --bun next build",
     "start:bun": "bun --bun next start"
   },
+  "browserslist": [
+    "chrome >= 100",
+    "edge >= 100",
+    "firefox >= 100",
+    "safari >= 15.4",
+    "ios_saf >= 15.4",
+    "android >= 100",
+    "not dead"
+  ],
   "dependencies": {
     "@opennextjs/cloudflare": "^1.20.2",
     "better-sqlite3": "^13.0.3",

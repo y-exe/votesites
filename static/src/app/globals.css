@@ -1262,7 +1262,7 @@ a {
   isolation: isolate;
   transform: translateZ(0);
   will-change: opacity;
-  transition: opacity 850ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 450ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .home-loading-screen--closing {

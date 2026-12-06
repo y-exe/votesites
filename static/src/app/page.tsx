@@ -957,7 +957,7 @@ export default function Home() {
 
     document.body.style.overflow = "hidden";
 
-    const bannerImages = ["/banner/back.png", "/banner/front.png"];
+    const bannerImages = ["/banner/back.webp", "/banner/front.webp"];
     let loadedCount = 0;
 
     const checkAndBeginClosing = () => {
@@ -1148,7 +1148,7 @@ export default function Home() {
           <div className="home__banner-visual">
             <Image
               className="home__layer home__banner-layer home__banner-layer--back"
-              src="/banner/back.png"
+              src="/banner/back.webp"
               alt=""
               fill
               sizes="100vw"
@@ -1157,7 +1157,7 @@ export default function Home() {
             <EditingContestWall />
             <Image
               className="home__layer home__banner-layer home__banner-layer--front"
-              src="/banner/front.png"
+              src="/banner/front.webp"
               alt=""
               fill
               sizes="100vw"
