@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { editingAppIcons } from "./equipment-data";
 
-type EquipmentKind = "cursor" | "microphone" | "monitor" | "keyboard";
+export type EquipmentKind = "cursor" | "microphone" | "monitor" | "keyboard";
 
 const equipmentKinds: EquipmentKind[] = [
   "cursor",
@@ -119,14 +119,15 @@ function createEquipmentGeometry(kind: EquipmentKind) {
   };
 
   if (kind === "cursor") {
+    // 定番のマウスカーソル形: 左辺が垂直、右は斜辺、下に小さな尾
     const shape = new THREE.Shape();
-    shape.moveTo(0, 1.05);
-    shape.lineTo(-0.62, -0.55);
-    shape.lineTo(-0.18, -0.4);
-    shape.lineTo(0.12, -1.02);
-    shape.lineTo(0.45, -0.86);
-    shape.lineTo(0.15, -0.27);
-    shape.lineTo(0.64, -0.13);
+    shape.moveTo(-0.61, 1);
+    shape.lineTo(-0.61, -0.77);
+    shape.lineTo(-0.21, -0.36);
+    shape.lineTo(0.075, -1);
+    shape.lineTo(0.32, -0.9);
+    shape.lineTo(0.04, -0.25);
+    shape.lineTo(0.61, -0.25);
     shape.closePath();
     const cursor = new THREE.ExtrudeGeometry(shape, {
       depth: 0.22,
@@ -166,7 +167,7 @@ function createEquipmentGeometry(kind: EquipmentKind) {
   return merged;
 }
 
-type IconAssets = {
+export type IconAssets = {
   bodyGeometry: THREE.BufferGeometry;
   faceGeometry: THREE.BufferGeometry;
   sideMaterial: THREE.MeshBasicMaterial;
@@ -178,7 +179,7 @@ const equipmentMaterialCache = new Map<string, THREE.MeshBasicMaterial>();
 const iconTextureCache = new Map<string, THREE.Texture>();
 const iconAssetCache = new Map<string, IconAssets>();
 
-function getEquipmentGeometry(kind: EquipmentKind) {
+export function getEquipmentGeometry(kind: EquipmentKind) {
   let geometry = equipmentGeometryCache.get(kind);
   if (!geometry) {
     geometry = createEquipmentGeometry(kind);
@@ -187,7 +188,7 @@ function getEquipmentGeometry(kind: EquipmentKind) {
   return geometry;
 }
 
-function getEquipmentMaterial(color: string) {
+export function getEquipmentMaterial(color: string) {
   let material = equipmentMaterialCache.get(color);
   if (!material) {
     material = new THREE.MeshBasicMaterial({ color });
@@ -196,7 +197,7 @@ function getEquipmentMaterial(color: string) {
   return material;
 }
 
-function getIconAssets(
+export function getIconAssets(
   config: (typeof editingAppIcons)[number],
   renderer: THREE.WebGLRenderer,
 ) {
