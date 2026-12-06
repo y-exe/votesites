@@ -1014,6 +1014,8 @@ export default function Home() {
     const startedAt = performance.now();
     const previousOverflow = document.body.style.overflow;
     let hideTimer = 0;
+    let removeTimer = 0;
+    let maxWaitTimer = 0;
     let cancelled = false;
 
     document.body.style.overflow = "hidden";
@@ -1027,10 +1029,30 @@ export default function Home() {
       if (loadedCount >= bannerImages.length) {
         const remaining = Math.max(0, minimumDuration - (performance.now() - startedAt));
         hideTimer = window.setTimeout(() => {
-          if (!cancelled) setHomeLoaderClosing(true);
+          if (cancelled) return;
+          setHomeLoaderClosing(true);
+          // transitionendはタブがバックグラウンドだと発火しない。
+          // 発火しなくてもローダーが画面を塞ぎ続けないようフォールバックで除去する
+          removeTimer = window.setTimeout(() => {
+            if (cancelled) return;
+            document.body.style.overflow = "";
+            setHomeLoaderVisible(false);
+          }, 700);
         }, remaining);
       }
     };
+
+    // 画像のonload/onerrorがいつまでも来ない場合でも、ローダーが画面を塞ぎ続けないようにする
+    maxWaitTimer = window.setTimeout(() => {
+      if (!cancelled && loadedCount < bannerImages.length) {
+        setHomeLoaderClosing(true);
+        removeTimer = window.setTimeout(() => {
+          if (cancelled) return;
+          document.body.style.overflow = "";
+          setHomeLoaderVisible(false);
+        }, 700);
+      }
+    }, 4000);
 
     bannerImages.forEach((src) => {
       const img = new window.Image();
@@ -1046,6 +1068,8 @@ export default function Home() {
     return () => {
       cancelled = true;
       window.clearTimeout(hideTimer);
+      window.clearTimeout(removeTimer);
+      window.clearTimeout(maxWaitTimer);
       document.body.style.overflow = previousOverflow;
     };
   }, []);

@@ -26,10 +26,7 @@ export const equipmentKinds: EquipmentKind[] = [
   "sparkle",
 ];
 
-const pinkPalette = [
-  "#ffefee",
-  "#fc7f81",
-];
+const pinkPalette = ["#ffefee", "#fc7f81"];
 
 type RenderQuality = "low" | "balanced" | "high";
 
@@ -43,8 +40,7 @@ function getRenderProfile() {
   const userAgent = navigator.userAgent;
   const isMobile = window.matchMedia("(max-width: 640px)").matches;
   const isIPad =
-    /iPad/.test(userAgent) ||
-    (userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
+    /iPad/.test(userAgent) || (userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
   const isCompactViewport = window.matchMedia("(max-width: 1024px)").matches;
   const isAndroidTablet =
     /Android/.test(userAgent) && Math.min(window.innerWidth, window.innerHeight) >= 600;
@@ -52,9 +48,7 @@ function getRenderProfile() {
   const logicalCores = navigator.hardwareConcurrency || 4;
   const deviceMemory = deviceNavigator.deviceMemory;
   const pixelWorkload =
-    window.innerWidth *
-    window.innerHeight *
-    Math.min(window.devicePixelRatio || 1, 2) ** 2;
+    window.innerWidth * window.innerHeight * Math.min(window.devicePixelRatio || 1, 2) ** 2;
   const shouldSaveResources =
     deviceNavigator.connection?.saveData === true ||
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -118,13 +112,7 @@ function createIconFaceGeometry(shape: THREE.Shape, size: number) {
 function createEquipmentGeometry(kind: EquipmentKind) {
   const parts: THREE.BufferGeometry[] = [];
 
-  const pushPart = (
-    geometry: THREE.BufferGeometry,
-    x = 0,
-    y = 0,
-    z = 0,
-    rotateX = 0,
-  ) => {
+  const pushPart = (geometry: THREE.BufferGeometry, x = 0, y = 0, z = 0, rotateX = 0) => {
     if (rotateX !== 0) geometry.rotateX(rotateX);
     if (x !== 0 || y !== 0 || z !== 0) geometry.translate(x, y, z);
     parts.push(geometry);
@@ -349,13 +337,7 @@ export default function EquipmentFlow({
     const element = mount.current;
     if (!element) return;
 
-    const {
-      quality,
-      isMobile,
-      isTablet,
-      logicalCores,
-      deviceMemory,
-    } = getRenderProfile();
+    const { quality, isMobile, isTablet, logicalCores, deviceMemory } = getRenderProfile();
     const isResourceLimited = quality !== "high";
     // 装飾背景なのでMSAAは無効化し、描画ピクセル数に予算を設けてフィルレートを抑える
     const basePixelRatio = Math.min(
@@ -405,12 +387,38 @@ export default function EquipmentFlow({
     let scrollInfluence = 0;
     const lowQuality = quality === "low";
     const balancedQuality = quality === "balanced";
-    const equipmentCount = direction === "diagonal"
-      ? (isMobile ? 12 : lowQuality ? 20 : balancedQuality ? 30 : 88)
-      : (isMobile ? 9 : lowQuality ? 15 : balancedQuality ? 20 : 52);
-    const appCount = direction === "diagonal"
-      ? (isMobile ? 12 : lowQuality ? 4 : balancedQuality ? 5 : 14)
-      : (isMobile ? 9 : lowQuality ? 3 : balancedQuality ? 4 : 9);
+    const equipmentCount =
+      direction === "diagonal"
+        ? isMobile
+          ? 12
+          : lowQuality
+            ? 20
+            : balancedQuality
+              ? 30
+              : 88
+        : isMobile
+          ? 9
+          : lowQuality
+            ? 15
+            : balancedQuality
+              ? 20
+              : 52;
+    const appCount =
+      direction === "diagonal"
+        ? isMobile
+          ? 12
+          : lowQuality
+            ? 4
+            : balancedQuality
+              ? 5
+              : 14
+        : isMobile
+          ? 9
+          : lowQuality
+            ? 3
+            : balancedQuality
+              ? 4
+              : 9;
     const count = equipmentCount + appCount;
     element.dataset.modelCount = String(count);
     element.dataset.frameRate = String(frameRateLimit);
@@ -477,22 +485,18 @@ export default function EquipmentFlow({
         : 0.18 + Math.random() * 0.14;
       const item: FlowItem = {
         instanceId: 0,
-        scale: baseScale *
-          (direction === "diagonal" && isMobile ? 0.8 : lowQuality ? 0.9 : 1),
-        positionY: (assignment.isApp ? -1.05 : -1.25) +
-          Math.random() * (assignment.isApp ? 2.1 : 2.5),
+        scale: baseScale * (direction === "diagonal" && isMobile ? 0.8 : lowQuality ? 0.9 : 1),
+        positionY:
+          (assignment.isApp ? -1.05 : -1.25) + Math.random() * (assignment.isApp ? 2.1 : 2.5),
         positionZ: -0.8 + Math.random() * 1.6,
         rotation: new THREE.Euler(
           Math.random() * Math.PI * 2,
           Math.random() * Math.PI * 2,
           Math.random() * Math.PI * 2,
         ),
-        diagonalXPhase:
-          ((index % diagonalColumns) + 0.16 + Math.random() * 0.68) /
-          diagonalColumns,
+        diagonalXPhase: ((index % diagonalColumns) + 0.16 + Math.random() * 0.68) / diagonalColumns,
         diagonalYPhase:
-          (Math.floor(index / diagonalColumns) + 0.16 + Math.random() * 0.68) /
-          diagonalRows,
+          (Math.floor(index / diagonalColumns) + 0.16 + Math.random() * 0.68) / diagonalRows,
         spin: new THREE.Vector3(
           -1.1 + Math.random() * 2.2,
           -1.1 + Math.random() * 2.2,
@@ -501,10 +505,7 @@ export default function EquipmentFlow({
       };
 
       if (assignment.isApp) {
-        const assets = getIconAssets(
-          editingAppIcons[nextApp++ % editingAppIcons.length],
-          renderer,
-        );
+        const assets = getIconAssets(editingAppIcons[nextApp++ % editingAppIcons.length], renderer);
         const group = new THREE.Group();
         group.add(new THREE.Mesh(assets.bodyGeometry, assets.sideMaterial));
         group.add(new THREE.Mesh(assets.faceGeometry, assets.faceMaterial));
@@ -539,8 +540,7 @@ export default function EquipmentFlow({
         x = leftEdge - 1 + xProgress * (rightEdge - leftEdge + 2);
         y = camera.bottom - 1 + yProgress * (camera.top - camera.bottom + 2);
       } else {
-        const phase =
-          ((index * trackSpan) / items.length + travelOffset) % trackSpan;
+        const phase = ((index * trackSpan) / items.length + travelOffset) % trackSpan;
         x = rightEdge + 0.9 - phase;
       }
 
@@ -655,17 +655,14 @@ export default function EquipmentFlow({
 
       if (scrollReactive) {
         if (performance.now() - lastScrollEventTime > 90) {
-          targetScrollInfluence +=
-            (0 - targetScrollInfluence) * Math.min(delta * 5.5, 1);
+          targetScrollInfluence += (0 - targetScrollInfluence) * Math.min(delta * 5.5, 1);
         }
 
-        scrollInfluence +=
-          (targetScrollInfluence - scrollInfluence) * Math.min(delta * 10, 1);
+        scrollInfluence += (targetScrollInfluence - scrollInfluence) * Math.min(delta * 10, 1);
       }
 
       const travelSpeed = 0.68 + scrollInfluence;
-      travelOffset =
-        ((travelOffset + delta * travelSpeed) % trackSpan + trackSpan) % trackSpan;
+      travelOffset = (((travelOffset + delta * travelSpeed) % trackSpan) + trackSpan) % trackSpan;
       items.forEach((item, index) => {
         item.rotation.x += item.spin.x * delta;
         item.rotation.y += item.spin.y * delta;

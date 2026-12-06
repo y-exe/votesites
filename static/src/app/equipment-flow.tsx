@@ -5,13 +5,25 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { editingAppIcons } from "./equipment-data";
 
-export type EquipmentKind = "cursor" | "microphone" | "monitor" | "keyboard";
+export type EquipmentKind =
+  | "cursor"
+  | "microphone"
+  | "monitor"
+  | "keyboard"
+  | "square"
+  | "cube"
+  | "circle"
+  | "sparkle";
 
-const equipmentKinds: EquipmentKind[] = [
+export const equipmentKinds: EquipmentKind[] = [
   "cursor",
   "microphone",
   "monitor",
   "keyboard",
+  "square",
+  "cube",
+  "circle",
+  "sparkle",
 ];
 
 const pinkPalette = [
@@ -139,7 +151,8 @@ function createEquipmentGeometry(kind: EquipmentKind) {
   }
 
   if (kind === "microphone") {
-    const head = new THREE.CapsuleGeometry(0.35, 0.48, 3, 8);
+    // 頭部の丸みがカクカクに見えないよう、円周とドーム曲線の分割数を増やす
+    const head = new THREE.CapsuleGeometry(0.35, 0.48, 4, 24);
     pushPart(head, 0, 0.4, 0);
     pushPart(new THREE.BoxGeometry(0.16, 0.75, 0.16), 0, -0.32, 0);
     pushPart(new THREE.BoxGeometry(1.05, 0.12, 0.62), 0, -0.78, 0);
@@ -157,6 +170,52 @@ function createEquipmentGeometry(kind: EquipmentKind) {
   if (kind === "keyboard") {
     pushPart(new THREE.BoxGeometry(2.15, 0.18, 0.92), 0, 0, 0, -0.08);
     pushPart(new THREE.BoxGeometry(1.82, 0.05, 0.64), 0, 0.13, 0, -0.08);
+  }
+
+  if (kind === "square") {
+    // アイコンタイル(角丸が大きい)と区別するため角は控えめに丸める
+    const shape = createRoundedSquare(1.6, 0.09);
+    const square = new THREE.ExtrudeGeometry(shape, {
+      depth: 0.18,
+      bevelEnabled: false,
+      curveSegments: 4,
+    });
+    square.center();
+    parts.push(square);
+  }
+
+  if (kind === "cube") {
+    // squareは薄い板なので、角の丸まりもない厚みのある完全な正方形を別途用意する
+    parts.push(new THREE.BoxGeometry(1.6, 1.6, 1.6));
+  }
+
+  if (kind === "circle") {
+    // 円盤の面が正面を向くようにする (CylinderGeometryの軸はY方向のため90度回転)
+    const disc = new THREE.CylinderGeometry(0.82, 0.82, 0.14, 28);
+    disc.rotateX(Math.PI / 2);
+    parts.push(disc);
+  }
+
+  if (kind === "sparkle") {
+    // ✨: 4点のきらきら1つ。横方向の半径を短くして縦長にする
+    const radiusY = 0.85;
+    const radiusX = 0.55;
+    const depth = 0.16;
+    const bulge = 0.07;
+    const shape = new THREE.Shape();
+    shape.moveTo(0, radiusY);
+    shape.quadraticCurveTo(radiusX * bulge, radiusY * bulge, radiusX, 0);
+    shape.quadraticCurveTo(radiusX * bulge, -radiusY * bulge, 0, -radiusY);
+    shape.quadraticCurveTo(-radiusX * bulge, -radiusY * bulge, -radiusX, 0);
+    shape.quadraticCurveTo(-radiusX * bulge, radiusY * bulge, 0, radiusY);
+    shape.closePath();
+    const sparkle = new THREE.ExtrudeGeometry(shape, {
+      depth,
+      bevelEnabled: false,
+      curveSegments: 5,
+    });
+    sparkle.translate(0, 0, -depth / 2);
+    parts.push(sparkle);
   }
 
   if (parts.length === 1) return parts[0];
@@ -197,6 +256,24 @@ export function getEquipmentMaterial(color: string) {
   return material;
 }
 
+let iconBodyGeometry: THREE.BufferGeometry | null = null;
+
+function getIconBodyGeometry() {
+  if (!iconBodyGeometry) {
+    // ボディ形状は全アイコンで同一のため、1ジオメトリを生成して共有する
+    const size = 1.82;
+    const depth = 0.36;
+    const shape = createRoundedSquare(size, 0.2);
+    iconBodyGeometry = new THREE.ExtrudeGeometry(shape, {
+      depth,
+      bevelEnabled: false,
+      curveSegments: 10,
+    });
+    iconBodyGeometry.translate(0, 0, -depth / 2);
+  }
+  return iconBodyGeometry;
+}
+
 export function getIconAssets(
   config: (typeof editingAppIcons)[number],
   renderer: THREE.WebGLRenderer,
@@ -204,15 +281,11 @@ export function getIconAssets(
   const cached = iconAssetCache.get(config.name);
   if (cached) return cached;
 
+  const bodyGeometry = getIconBodyGeometry();
+
   const size = 1.82;
   const depth = 0.36;
   const shape = createRoundedSquare(size, 0.2);
-  const bodyGeometry = new THREE.ExtrudeGeometry(shape, {
-    depth,
-    bevelEnabled: false,
-    curveSegments: 10,
-  });
-  bodyGeometry.translate(0, 0, -depth / 2);
 
   // 表面と裏面を1ジオメトリに統合して描画呼び出しを削る
   const faceOffset = depth / 2 + 0.002;
@@ -307,11 +380,19 @@ export default function EquipmentFlow({
     renderer.setClearColor(0x000000, 0);
     element.appendChild(renderer.domElement);
 
-    // 負荷が高い環境では実測フレーム時間に応じて内部解像度を下げる
+    // 負荷に応じて内部解像度を上下させる (下げっぱなしにすると輪郭がガタつくため戻す処理も持つ)
     let canvasPixelRatio = basePixelRatio;
     let adaptiveScale = 1;
-    let slowStreak = 0;
-    let lastRenderTime = 0;
+    let perfWindowStart = 0;
+    let perfWindowFrames = 0;
+    let perfWindows = 0;
+    let bestFps = 0;
+    let slowWindows = 0;
+    let fastWindows = 0;
+    // 一度下げた解像度を何度も上げ直すとチラつくため、失敗した水準は上限として記憶する
+    let maxScale = 1;
+    let triedUpFrom = -1;
+    element.dataset.adaptiveScale = String(adaptiveScale);
 
     let leftEdge = -4;
     let rightEdge = 4;
@@ -340,48 +421,72 @@ export default function EquipmentFlow({
     const appOffset = Math.floor(appInterval / 2);
     let nextApp = 0;
     let nextEquipment = 0;
-    const items = Array.from({ length: count }, (_, index) => {
+
+    // 機材モデルは種類ごとのInstancedMeshにまとめ、ドローコールを大幅に削る
+    const assignments = Array.from({ length: count }, (_, index) => {
       const isApp = isMobile
         ? index % 2 === 1
         : index % appInterval === appOffset && nextApp < appCount;
-      let group: THREE.Object3D;
-
       if (isApp) {
-        const assets = getIconAssets(
-          editingAppIcons[nextApp++ % editingAppIcons.length],
-          renderer,
-        );
-        group = new THREE.Group();
-        group.add(new THREE.Mesh(assets.bodyGeometry, assets.sideMaterial));
-        group.add(new THREE.Mesh(assets.faceGeometry, assets.faceMaterial));
-      } else {
-        group = new THREE.Mesh(
-          getEquipmentGeometry(
-            equipmentKinds[nextEquipment % equipmentKinds.length],
-          ),
-          getEquipmentMaterial(pinkPalette[nextEquipment % pinkPalette.length]),
-        );
-        nextEquipment += 1;
+        nextApp += 1;
+        return { isApp: true, kind: null, colorIndex: 0 };
       }
-      const baseScale = isApp
+      const kind = equipmentKinds[nextEquipment % equipmentKinds.length];
+      const colorIndex = nextEquipment % pinkPalette.length;
+      nextEquipment += 1;
+      return { isApp: false, kind, colorIndex };
+    });
+
+    const equipmentMaterial = getEquipmentMaterial("#ffffff");
+    const instancedMeshes = new Map<EquipmentKind, THREE.InstancedMesh>();
+    const kindTally = new Map<EquipmentKind, number>();
+    for (const { kind } of assignments) {
+      if (kind) kindTally.set(kind, (kindTally.get(kind) ?? 0) + 1);
+    }
+    kindTally.forEach((instances, kind) => {
+      const mesh = new THREE.InstancedMesh(
+        getEquipmentGeometry(kind),
+        equipmentMaterial,
+        instances,
+      );
+      mesh.frustumCulled = false;
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      scene.add(mesh);
+      instancedMeshes.set(kind, mesh);
+    });
+
+    type FlowItem = {
+      group?: THREE.Group;
+      mesh?: THREE.InstancedMesh;
+      instanceId: number;
+      scale: number;
+      positionY: number;
+      positionZ: number;
+      rotation: THREE.Euler;
+      diagonalXPhase: number;
+      diagonalYPhase: number;
+      spin: THREE.Vector3;
+    };
+
+    const kindCursor = new Map<EquipmentKind, number>();
+    const instanceColor = new THREE.Color();
+    const items: FlowItem[] = Array.from({ length: count }, (_, index) => {
+      const assignment = assignments[index];
+      const baseScale = assignment.isApp
         ? 0.32 + Math.random() * 0.14
         : 0.18 + Math.random() * 0.14;
-      const scale = baseScale *
-        (direction === "diagonal" && isMobile ? 0.8 : lowQuality ? 0.9 : 1);
-      group.scale.setScalar(scale);
-      group.position.set(
-        0,
-        (isApp ? -1.05 : -1.25) + Math.random() * (isApp ? 2.1 : 2.5),
-        -0.8 + Math.random() * 1.6,
-      );
-      group.rotation.set(
-        Math.random() * Math.PI * 2,
-        Math.random() * Math.PI * 2,
-        Math.random() * Math.PI * 2,
-      );
-      scene.add(group);
-      return {
-        group,
+      const item: FlowItem = {
+        instanceId: 0,
+        scale: baseScale *
+          (direction === "diagonal" && isMobile ? 0.8 : lowQuality ? 0.9 : 1),
+        positionY: (assignment.isApp ? -1.05 : -1.25) +
+          Math.random() * (assignment.isApp ? 2.1 : 2.5),
+        positionZ: -0.8 + Math.random() * 1.6,
+        rotation: new THREE.Euler(
+          Math.random() * Math.PI * 2,
+          Math.random() * Math.PI * 2,
+          Math.random() * Math.PI * 2,
+        ),
         diagonalXPhase:
           ((index % diagonalColumns) + 0.16 + Math.random() * 0.68) /
           diagonalColumns,
@@ -394,7 +499,68 @@ export default function EquipmentFlow({
           -0.8 + Math.random() * 1.6,
         ),
       };
+
+      if (assignment.isApp) {
+        const assets = getIconAssets(
+          editingAppIcons[nextApp++ % editingAppIcons.length],
+          renderer,
+        );
+        const group = new THREE.Group();
+        group.add(new THREE.Mesh(assets.bodyGeometry, assets.sideMaterial));
+        group.add(new THREE.Mesh(assets.faceGeometry, assets.faceMaterial));
+        group.scale.setScalar(item.scale);
+        group.position.set(0, item.positionY, item.positionZ);
+        group.rotation.copy(item.rotation);
+        scene.add(group);
+        item.group = group;
+      } else {
+        const mesh = instancedMeshes.get(assignment.kind!)!;
+        const instanceId = kindCursor.get(assignment.kind!) ?? 0;
+        kindCursor.set(assignment.kind!, instanceId + 1);
+        mesh.setColorAt(instanceId, instanceColor.set(pinkPalette[assignment.colorIndex]));
+        item.mesh = mesh;
+        item.instanceId = instanceId;
+      }
+      return item;
     });
+    instancedMeshes.forEach((mesh) => {
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    });
+
+    const dummy = new THREE.Object3D();
+
+    const applyItemTransform = (item: FlowItem, index: number) => {
+      let x: number;
+      let y = item.positionY;
+      if (direction === "diagonal") {
+        const travelProgress = travelOffset / trackSpan;
+        const xProgress = (item.diagonalXPhase - travelProgress + 1) % 1;
+        const yProgress = (item.diagonalYPhase + travelProgress + 1) % 1;
+        x = leftEdge - 1 + xProgress * (rightEdge - leftEdge + 2);
+        y = camera.bottom - 1 + yProgress * (camera.top - camera.bottom + 2);
+      } else {
+        const phase =
+          ((index * trackSpan) / items.length + travelOffset) % trackSpan;
+        x = rightEdge + 0.9 - phase;
+      }
+
+      if (item.group) {
+        item.group.position.set(x, y, item.positionZ);
+        item.group.rotation.copy(item.rotation);
+      } else if (item.mesh) {
+        dummy.position.set(x, y, item.positionZ);
+        dummy.rotation.copy(item.rotation);
+        dummy.scale.setScalar(item.scale);
+        dummy.updateMatrix();
+        item.mesh.setMatrixAt(item.instanceId, dummy.matrix);
+      }
+    };
+
+    const flushInstancedMatrices = () => {
+      instancedMeshes.forEach((mesh) => {
+        mesh.instanceMatrix.needsUpdate = true;
+      });
+    };
 
     const resize = () => {
       const { width, height } = element.getBoundingClientRect();
@@ -415,19 +581,8 @@ export default function EquipmentFlow({
       camera.bottom = -vertical;
       camera.updateProjectionMatrix();
       trackSpan = rightEdge - leftEdge + 1.8;
-      items.forEach(({ group, diagonalXPhase, diagonalYPhase }, index) => {
-        if (direction === "diagonal") {
-          const travelProgress = travelOffset / trackSpan;
-          const xProgress = (diagonalXPhase - travelProgress + 1) % 1;
-          const yProgress = (diagonalYPhase + travelProgress + 1) % 1;
-          group.position.x = leftEdge - 1 + xProgress * (rightEdge - leftEdge + 2);
-          group.position.y = -vertical - 1 + yProgress * (vertical * 2 + 2);
-        } else {
-          const phase =
-            ((index * trackSpan) / items.length + travelOffset) % trackSpan;
-          group.position.x = rightEdge + 0.9 - phase;
-        }
-      });
+      items.forEach(applyItemTransform);
+      flushInstancedMatrices();
     };
     const resizeObserver = new ResizeObserver(resize);
     resizeObserver.observe(element);
@@ -483,6 +638,11 @@ export default function EquipmentFlow({
 
       if (!isNearViewport || document.visibilityState === "hidden") {
         renderAccumulator = 0;
+        // 描画を止めている間の時間を計測に含めない
+        perfWindowStart = 0;
+        perfWindowFrames = 0;
+        slowWindows = 0;
+        fastWindows = 0;
         return;
       }
 
@@ -506,39 +666,69 @@ export default function EquipmentFlow({
       const travelSpeed = 0.68 + scrollInfluence;
       travelOffset =
         ((travelOffset + delta * travelSpeed) % trackSpan + trackSpan) % trackSpan;
-      items.forEach(({ group, diagonalXPhase, diagonalYPhase, spin }, index) => {
-        if (direction === "diagonal") {
-          const travelProgress = travelOffset / trackSpan;
-          const xProgress = (diagonalXPhase - travelProgress + 1) % 1;
-          const yProgress = (diagonalYPhase + travelProgress + 1) % 1;
-          group.position.x = leftEdge - 1 + xProgress * (rightEdge - leftEdge + 2);
-          group.position.y = camera.bottom - 1 + yProgress * (camera.top - camera.bottom + 2);
-        } else {
-          const phase =
-            ((index * trackSpan) / items.length + travelOffset) % trackSpan;
-          group.position.x = rightEdge + 0.9 - phase;
-        }
-
-        group.rotation.x += spin.x * delta;
-        group.rotation.y += spin.y * delta;
-        group.rotation.z += spin.z * delta;
+      items.forEach((item, index) => {
+        item.rotation.x += item.spin.x * delta;
+        item.rotation.y += item.spin.y * delta;
+        item.rotation.z += item.spin.z * delta;
+        applyItemTransform(item, index);
       });
+      flushInstancedMatrices();
       renderer.render(scene, camera);
 
-      if (lastRenderTime !== 0) {
-        const renderGap = timestamp - lastRenderTime;
-        if (renderGap > renderInterval * 1.5) {
-          slowStreak += 1;
-        } else {
-          slowStreak = Math.max(0, slowStreak - 1);
-        }
-        if (slowStreak >= 30 && adaptiveScale > 0.55) {
-          adaptiveScale = Math.max(0.55, adaptiveScale - 0.12);
-          renderer.setPixelRatio(canvasPixelRatio * adaptiveScale);
-          slowStreak = 0;
+      // 一定時間ごとの実測フレームレートで内部解像度を上下させる
+      if (perfWindowStart === 0) perfWindowStart = timestamp;
+      perfWindowFrames += 1;
+      const perfElapsed = timestamp - perfWindowStart;
+      if (perfElapsed >= 1500) {
+        const measuredFps = (perfWindowFrames * 1000) / perfElapsed;
+        perfWindowStart = timestamp;
+        perfWindowFrames = 0;
+        // スクロール中は一時的に重くなるため測定対象から外す
+        if (performance.now() - lastScrollEventTime > 700) {
+          perfWindows += 1;
+          // ブラウザ側の上限 (非フォーカス時の抑制や低リフレッシュレート) を基準にする
+          bestFps = Math.max(bestFps, measuredFps);
+          const effectiveTarget = Math.min(frameRateLimit, bestFps * 0.95);
+          // 起動直後はシェーダ準備など一時的な重さを含むため1区間は捨てる
+          if (perfWindows > 1) {
+            if (measuredFps < effectiveTarget * 0.72) {
+              slowWindows += 1;
+              fastWindows = 0;
+            } else if (measuredFps > effectiveTarget * 0.9) {
+              fastWindows += 1;
+              slowWindows = 0;
+            } else {
+              slowWindows = 0;
+              fastWindows = 0;
+            }
+            if (slowWindows >= 2 && adaptiveScale > 0.55) {
+              // 直前に上げた水準で重くなったなら、その水準まで戻して上限にする
+              if (triedUpFrom >= 0) {
+                maxScale = Math.min(maxScale, triedUpFrom);
+                adaptiveScale = triedUpFrom;
+                triedUpFrom = -1;
+              } else {
+                adaptiveScale = Math.max(0.55, adaptiveScale - 0.12);
+              }
+              renderer.setPixelRatio(canvasPixelRatio * adaptiveScale);
+              slowWindows = 0;
+            } else if (fastWindows >= 2 && adaptiveScale < maxScale) {
+              const nextScale = Math.min(maxScale, adaptiveScale + 0.15);
+              if (nextScale > adaptiveScale) {
+                triedUpFrom = adaptiveScale;
+                adaptiveScale = nextScale;
+                renderer.setPixelRatio(canvasPixelRatio * adaptiveScale);
+              }
+              fastWindows = 0;
+            } else if (fastWindows >= 4 && triedUpFrom >= 0) {
+              // 上げた水準のまま安定したので確定する
+              triedUpFrom = -1;
+              fastWindows = 0;
+            }
+            element.dataset.adaptiveScale = String(adaptiveScale);
+          }
         }
       }
-      lastRenderTime = timestamp;
 
       if (!readyReported) {
         readyReported = true;
@@ -554,6 +744,7 @@ export default function EquipmentFlow({
       visibilityObserver.disconnect();
       window.removeEventListener("scroll", handleScroll);
       renderer.dispose();
+      instancedMeshes.forEach((mesh) => mesh.dispose());
       // ジオメトリ・マテリアル・テクスチャはモジュールキャッシュで全インスタンス共有のため破棄しない
       element.replaceChildren();
     };
